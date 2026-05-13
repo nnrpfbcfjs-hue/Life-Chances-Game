@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Life Chances</title>
+<link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:'Source Sans 3',system-ui,sans-serif;background:#faf8f4;color:#2c2a26;min-height:100vh}
+.p{max-width:760px;margin:0 auto;padding:24px}
+.card{background:#fff;border:1px solid #e8e4dc;border-radius:12px;padding:24px;box-shadow:0 2px 12px rgba(44,42,38,.06)}
+h1{font-size:1.75rem;margin:0 0 8px}h2{font-size:1.15rem;margin:0 0 12px}
+.muted{color:#888780;font-size:.95rem}
+.btn{background:#2c2a26;color:#faf8f4;border:none;border-radius:8px;padding:12px 20px;font:inherit;cursor:pointer;font-weight:600}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.secondary{background:#1a5276}
+.inp{width:100%;padding:12px;border:1px solid #e8e4dc;border-radius:8px;font:inherit}
+.row{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start}
+.dots{display:flex;flex-wrap:wrap;gap:2px;margin:12px 0}
+.dot{width:12px;height:12px;border-radius:50%;flex-shrink:0}
+.dot.v{background:#d5d3cd}.dot.c{outline:2px solid #2c2a26;outline-offset:1px}
+.dot.u.g{background:rgba(39,174,96,.35)}.dot.u.r{background:rgba(192,57,43,.35)}.dot.u.b{background:rgba(26,82,118,.35)}.dot.u.n{background:rgba(136,135,128,.22)}
+.pan{min-width:200px}
+.dice{font-size:2.5rem;line-height:1;text-align:center;padding:8px}
+#ov{position:fixed;inset:0;background:rgba(44,42,38,.45);display:none;align-items:center;justify-content:center;padding:16px;z-index:20}
+#ov.on{display:flex}
+.oc{width:100%;max-width:400px;background:#fff;border-radius:12px;border:1px solid #e8e4dc;padding:22px;box-shadow:0 8px 32px rgba(0,0,0,.15)}
+.pill{display:inline-block;padding:4px 10px;border-radius:999px;font-size:.75rem;font-weight:700;margin-bottom:10px}
+.pill.g{background:#eaf6ef;color:#27ae60}.pill.r{background:#fdecea;color:#c0392b}.pill.b{background:#e8f1f6;color:#1a5276}.pill.n{background:#f0efe9;color:#888780}
+.cho{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
+.cho .btn{flex:1;min-width:120px}
+.bad{display:inline-block;padding:6px 12px;border-radius:8px;font-weight:700;font-size:.9rem;margin:8px 0}
+.bad.beat{background:#eaf6ef;color:#27ae60}.bad.mid{background:#f0efe9;color:#666}.bad.low{background:#fdecea;color:#c0392b}
+#chartBox{max-width:380px;margin-top:16px;height:160px}
+small.note{display:block;margin-top:8px;color:#888780;font-size:.85rem}
+</style>
+</head>
+<body>
+<div id="app" class="p"></div>
+<div id="ov"><div id="oc" class="oc"></div></div>
+<script>
+const PC={"L8":1,"LS9":1,"M8":2,"NE8":2,"B6":2,"E5":2,"M1":3,"N7":3,"SE5":3,"LS3":2,"BD1":2,"SR1":2,"N1":5,"SE1":5,"BS1":5,"YO1":5,"CB4":6,"M20":6,"LS16":7,"N2":7,"EH9":7,"SK7":7,"NW3":8,"SW1":8,"OX2":7,"CB3":7,"SW7":9,"W8":9,"KT10":8,"GU25":8};
+const POS=[{k:"teacher",title:"A brilliant teacher",desc:"They believed in you. It opened something up.",sc:6},{k:"stable_home",title:"Stable home life",desc:"Routine and warmth. A foundation that is easy to take for granted.",sc:d=>d<=3?7:3},{k:"pt_job",title:"First part-time job",desc:"Income, independence, a growing sense of capability.",sc:3},{k:"gcse_good",title:"Strong GCSE results",desc:"Better than expected. Doors open that looked closed.",sc:8},{k:"mentor",title:"A mentor appears",desc:"Someone outside your family acts on their belief in you.",sc:6},{k:"partner",title:"Supportive partner",desc:"Emotional stability compounds into everything else.",sc:5},{k:"promotion",title:"Promotion",desc:"Hard work, recognised. A meaningful step forward.",sc:7},{k:"pension",title:"Pension building steadily",desc:"Later life becomes imaginable.",sc:5},{k:"community",title:"Community and meaning",desc:"Deep ties and a sense of still mattering.",sc:4}];
+const NEG=[{k:"bullying",title:"Bullying goes unaddressed",desc:"The school is stretched. Nobody intervenes.",sc:-6},{k:"fam_breakdown",title:"Family breakdown",desc:"The fallout is both financial and emotional.",sc:d=>d<=3?-10:-5},{k:"mh_crisis",title:"Mental health crisis",desc:"The waiting list is long. A year is effectively lost.",sc:-10},{k:"debt",title:"Debt spiral",desc:"High-cost credit, one crisis, no buffer.",sc:-8},{k:"redundancy",title:"Redundancy",desc:"At 45 this is a very different proposition than at 25.",sc:-9},{k:"illness",title:"Serious illness",desc:"Months off work. The financial hole is deep.",sc:d=>d<=3?-12:-6},{k:"isolation",title:"Social isolation",desc:"Without deep ties, life becomes quieter than it should.",sc:-5},{k:"stagnant",title:"Decade of stagnant wages",desc:"Real-terms pay cuts quietly erode security.",sc:-5},{k:"eviction",title:"Eviction",desc:"A landlord's decision cascades into months of instability.",sc:d=>d<=3?-11:-6}];
+const NEU=[{k:"ordinary",title:"Ordinary days",desc:"Nothing dramatic. Life passes.",sc:0},{k:"move",title:"Family moves area",desc:"A new school, unfamiliar streets.",sc:-1}];
+let G={}, chartRef=null;
+
+const normPC=s=>String(s||"").trim().toUpperCase().replace(/\s+/g,"");
+
+function scr(d){return d<=3?22:d<=6?48:70}
+function exp(d){return d<=3?33:d<=6?52:70}
+function jitter(sc){sc+=Math.round((Math.random()-.5)*4);return Math.max(2,Math.min(98,sc))}
+function S(e,d){const v=typeof e.sc==="function"?e.sc(d):e.sc;return v}
+function depLab(d){return d<=3?"deprived":d>=7?"affluent":"typical"}
+
+function buildDots(d){
+  const dots=new Array(30),used=new Set();
+  const wPos=.25+d*.11,wNeg=Math.max(.2,1.25-d*.11),wNeu=.35,t=wPos+wNeg+wNeu;
+  const all=[...POS,...NEG,...NEU];
+  function drawEv(){
+    const r=Math.random()*t;
+    let pool=r<wPos?POS:r<wPos+wNeg?NEG:NEU;
+    let avail=pool.filter(e=>!used.has(e.k));
+    if(!avail.length)avail=all.filter(e=>!used.has(e.k));
+    if(!avail.length)return pool[(Math.random()*pool.length)|0];
+    return avail[(Math.random()*avail.length)|0];
+  }
+  for(let j=0;j<30;j++){
+    const i=j+1;
+    if([8,16,24].includes(i)){dots[j]={t:"choice",i,ch:choiceDef(d,i)};continue}
+    const ev=drawEv();
+    if(!used.has(ev.k))used.add(ev.k);
+    dots[j]={t:"ev",i,ev};
+  }
+  return dots;
+}
+
+function choiceDef(d,idx){
+  if(idx===8){
+    if(d<=3)return{title:"What comes after school?",opts:[{lb:"Leave school — income needed",sc:-7},{lb:"Stay on despite the pressure",sc:3}]};
+    if(d>=7)return{title:"What comes after school?",opts:[{lb:"A-levels toward university",sc:8},{lb:"Apprenticeship",sc:4}]};
+    return{title:"What comes after school?",opts:[{lb:"Sixth form",sc:4},{lb:"Local work",sc:2}]};
+  }
+  if(idx===16){
+    if(d>=7)return{title:"Housing decision",opts:[{lb:"Buy with family help",sc:8},{lb:"Rent and save",sc:2}]};
+    if(d<=3)return{title:"Housing decision",opts:[{lb:"Social housing",sc:1},{lb:"Private rent — precarious",sc:-4}]};
+    return{title:"Housing decision",opts:[{lb:"Houseshare and save",sc:2},{lb:"Stretch to buy alone",sc:null,rnd:[4,-3]}]};
+  }
+  return{title:"Later working life",opts:[{lb:"Keep going, stability first",sc:3},{lb:"Take a risk",sc:null,rnd:[7,-5]}]};
+}
+
+function dotHint(cell){
+  if(!cell)return"n";
+  if(cell.t==="choice")return"b";
+  const v=S(cell.ev,G.dec);
+  return v>0?"g":v<0?"r":"n";
+}
+
+function h(s){app.innerHTML=s}
+function screen1(){h(`<div class="card"><h1>Life Chances</h1><p class="muted">Where you start in the UK shapes your odds more than any single roll of the dice.</p><button class="btn" onclick="go(2)">Begin</button></div>`)}
+function screen2(){h(`<div class="card"><h2>Where were you born?</h2><p class="muted">Enter a UK postcode district (for example L8, SW7, LS9).</p><form onsubmit="return subPC(event)"><input class="inp" id="pcin" placeholder="e.g. SW7" autocomplete="off" required><br><br><button class="btn" type="submit">Submit</button></form></div>`)}
+function matchDistrict(raw){
+  const t=normPC(raw).replace(/[^A-Z0-9]/g,"");
+  if(!t)return{key:"",dec:null};
+  const m=t.match(/^([A-Z]{1,2}\d{1,2}[A-Z]?)/);
+  let code=m?m[1]:t;
+  if(PC[code])return{key:code,dec:PC[code]};
+  let best="",bl=0;
+  for(const k of Object.keys(PC))if(code.startsWith(k)&&k.length>bl){best=k;bl=k.length}
+  if(best)return{key:best,dec:PC[best]};
+  return{key:code||"?",dec:null};
+}
+function subPC(e){
+  e.preventDefault();
+  const {key,dec:dc}=matchDistrict(document.getElementById("pcin").value);
+  G.district=key;
+  let dec=dc;
+  if(dec==null){dec=((Math.random()*10)|0)+1;G.randomDec=true}else G.randomDec=false;
+  G.dec=dec;G.start=scr(dec);G.score=G.start;G.expected=exp(dec);go(3);
+  return false;
+}
+
+function screen3(){
+  const dLab=depLab(G.dec);
+  const note=G.randomDec?`<small class="note">That district is not in our small sample table — a random decile (1–10) was used for this run.</small>`:"";
+  h(`<div class="card"><h2>Welcome</h2><p>You begin in <strong>${G.district}</strong> — an area described as <strong>${dLab}</strong> (IMD decile ${G.dec}).</p>${note}<p class="muted">Starting score: <strong>${G.start}</strong> out of 100.</p><button class="btn" onclick="startG()">Start</button></div>`);
+}
+
+function startG(){
+  G.pos=0;G.dots=buildDots(G.dec);G.awaitOverlay=false;G.ended=false;go(4);
+}
+
+function diceFace(n){return["⚀","⚁","⚂","⚃"][n-1]||"?"}
+
+function screen4(){
+  const dots=G.dots.map((c,j)=>{
+    const i=j+1;let cls="dot ";
+    if(i<=G.pos)cls+="v";
+    else cls+="u "+dotHint(c);
+    if(i===G.pos)cls+=" c";
+    return`<span class="${cls.trim()}"></span>`;
+  }).join("");
+  const dis=G.awaitOverlay||G.ended||G.pos>=30;
+  h(`<div class="card"><div class="row"><div style="flex:1;min-width:240px"><h2>Life</h2><div class="dots">${dots}</div><small class="muted">${G.pos>=30?"Journey complete.":G.pos?`Position: ${G.pos} / 30`:"Roll to begin."}</small></div><div class="pan card" style="padding:16px"><div>Score: <strong id="sc">${G.score}</strong> / 100</div><div class="dice" id="df">${G.lastRoll?diceFace(G.lastRoll):"—"}</div><button class="btn" id="rb" onclick="roll()" ${dis?"disabled":""}>Roll</button></div></div></div>`);
+}
+
+function roll(){
+  if(G.awaitOverlay||G.ended||G.pos>=30)return;
+  G.lastRoll=1+(Math.random()*4|0);G.pos=Math.min(30,G.pos+G.lastRoll);
+  G.awaitOverlay=true;go(4);
+  openOv(G.dots[G.pos-1]);
+}
+
+function pill(cat){
+  if(cat==="g")return`<span class="pill g">Good fortune</span>`;
+  if(cat==="r")return`<span class="pill r">Setback</span>`;
+  if(cat==="b")return`<span class="pill b">A decision</span>`;
+  return`<span class="pill n">Life event</span>`;
+}
+function advTxt(n){return(n>=0?"+":"−")+Math.abs(n)+" advantage"}
+
+function openOv(cell){
+  G._pend=null;
+  const oc=document.getElementById("oc");
+  if(cell.t==="choice"){
+    const p=cell.ch;
+    oc.innerHTML=`${pill("b")}<h2 style="margin:6px 0 8px;font-size:1.1rem">${p.title}</h2><p class="muted" style="margin:0 0 8px">Choose what fits this chapter.</p><div class="cho">${p.opts.map((o,k)=>`<button class="btn secondary" onclick="pickCh(${G.pos-1},${k})">${o.lb} <small>(${(o.sc!=null?advTxt(o.sc):"?")})</small></button>`).join("")}</div>`;
+  }else{
+    const ev=cell.ev,dv=S(ev,G.dec),cat=dv>0?"g":dv<0?"r":"n";
+    oc.innerHTML=`${pill(cat)}<h2 style="margin:6px 0 8px;font-size:1.1rem">${ev.title}</h2><p class="muted" style="margin:10px 0">${ev.desc}</p><p style="font-weight:600">${advTxt(dv)}</p><button class="btn" onclick="closeOv()">Continue</button>`;
+    G._pend=dv;
+  }
+  ov.classList.add("on");
+}
+
+function pickCh(dotIdx,optIdx){
+  const c=G.dots[dotIdx],o=c.ch.opts[optIdx];
+  let dv=o.sc;
+  if(o.sc==null&&o.rnd)dv=o.rnd[(Math.random()<.5)?0:1];
+  G.score=jitter(G.score+dv);G.awaitOverlay=false;ov.classList.remove("on");
+  if(G.pos>=30)endFlow();else go(4);
+}
+
+function closeOv(){
+  if(G._pend!=null){G.score=jitter(G.score+G._pend);G._pend=null}
+  G.awaitOverlay=false;ov.classList.remove("on");
+  if(G.pos>=30)endFlow();else go(4);
+}
+
+function endFlow(){
+  if(G.ended)return;G.ended=true;
+  const f=G.score,e=G.expected;
+  let bd,bt;
+  if(f>=e+3){bd="beat";bt="You beat the odds"}
+  else if(f<=e-3){bd="low";bt="Below expected"}
+  else{bd="mid";bt="Within expected range"}
+  const s1=`People from ${G.district} typically end around ${e}/100.`;
+  const s2=`The gap between postcodes is not a reflection of effort — it reflects what was structurally available.`;
+  h(`<div class="card"><h1>Life Chances</h1><p>Final score: <strong>${f}</strong> out of 100.</p><p class="muted">Expected for your area: <strong>${e}</strong> / 100</p><span class="bad ${bd}">${bt}</span><p style="margin-top:12px">${s1} ${s2}</p><div id="chartBox"><canvas id="ch"></canvas></div><button class="btn" onclick="resetG()">Play again</button></div>`);
+  setTimeout(drawChart,50,f,e);
+}
+
+function drawChart(f,e){
+  const cv=document.getElementById("ch");if(!cv)return;
+  if(chartRef)chartRef.destroy();
+  chartRef=new Chart(cv,{type:"bar",data:{labels:["You","Expected"],datasets:[{data:[f,e],backgroundColor:["#1a5276","#888780"],borderRadius:6}]},options:{indexAxis:"y",responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{max:100,min:0}}}});
+}
+
+function resetG(){if(chartRef)chartRef.destroy();chartRef=null;G={};go(1)}
+
+function go(n){G.screen=n;if(n===1)screen1();else if(n===2)screen2();else if(n===3)screen3();else if(n===4)screen4()}
+
+const app=document.getElementById("app"),ov=document.getElementById("ov");
+go(1);
+</script>
+</body>
+</html>
